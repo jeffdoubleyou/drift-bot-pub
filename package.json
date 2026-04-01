@@ -1,0 +1,68 @@
+{
+  "name": "drift-bot",
+  "version": "1.0.0",
+  "description": "Automated trading bot for Drift Protocol on Solana",
+  "main": "dist/index.js",
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "tsx src/index.ts",
+    "chart": "tsx src/web/server.ts",
+    "chart:build": "node dist/web/server.js",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:trade": "tsx tests/trade.test.ts",
+    "test:trade:live": "tsx scripts/test-trade.ts",
+    "lint": "eslint src --ext .ts",
+    "format": "prettier --write \"src/**/*.ts\"",
+    "db:reset": "rm -f data/candles.db",
+    "convert-key": "tsx scripts/convert-key.ts",
+    "rpc-nodes": "tsx scripts/get-rpc-nodes.ts",
+    "rpc-nodes-full": "tsx scripts/get-rpc-nodes.ts --full",
+    "rpc-proxy": "tsx src/rpc-proxy/index.ts",
+    "rpc-proxy:full": "tsx src/rpc-proxy/index.ts --full",
+    "backtest": "tsx src/backtest/run.ts",
+    "optimize": "tsx src/backtest/optimize.ts",
+    "find-best": "tsx scripts/find-best-strategy.ts",
+    "sync": "tsx scripts/sync-candles.ts"
+  },
+  "keywords": [
+    "drift",
+    "solana",
+    "trading",
+    "bot",
+    "perpetual",
+    "crypto"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "@coral-xyz/anchor": "^0.30.1",
+    "@drift-labs/sdk": "^2.107.0",
+    "@solana/web3.js": "^1.98.0",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "better-sqlite3": "^11.6.0",
+    "bn.js": "^5.2.1",
+    "bs58": "^6.0.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^5.2.1",
+    "node-cron": "^3.0.3",
+    "winston": "^3.17.0"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.12",
+    "@types/bn.js": "^5.1.6",
+    "@types/node": "^22.10.1",
+    "@types/node-cron": "^3.0.11",
+    "prettier": "^3.4.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

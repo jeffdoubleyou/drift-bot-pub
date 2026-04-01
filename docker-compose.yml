@@ -1,0 +1,122 @@
+services:
+  drift-bot:
+    build: .
+    container_name: drift-bot
+    restart: unless-stopped
+    
+    # Persist data (database, wallet) across container restarts
+    volumes:
+      - drift-data:/app/data
+      # Optional: mount local .env file
+      # - ./.env:/app/.env:ro
+    
+    environment:
+      # ========================================
+      # Solana RPC Configuration
+      # ========================================
+      
+      # Primary RPC endpoint (must support getProgramAccounts for single mode)
+      - RPC_URL=${RPC_URL:-https://api.devnet.solana.com}
+      
+      # Optional: Full node RPC for Drift SDK (for dual-RPC mode)
+      - FULL_NODE_RPC_URL=${FULL_NODE_RPC_URL:-}
+      
+      # Optional: Custom WebSocket URL
+      - WS_URL=${WS_URL:-}
+      
+      # Network: mainnet or devnet
+      - NETWORK=${NETWORK:-devnet}
+      
+      # ========================================
+      # Wallet Configuration
+      # ========================================
+      
+      # Private key as base58 string (leave empty to auto-generate)
+      - PRIVATE_KEY=${PRIVATE_KEY:-}
+      
+      # ========================================
+      # Trading Configuration
+      # ========================================
+      
+      # Trading pair (e.g., BTC-PERP, SOL-PERP, ETH-PERP)
+      - SYMBOL=${SYMBOL:-BTC-PERP}
+      
+      # Candle timeframe in minutes
+      - TIMEFRAME=${TIMEFRAME:-1}
+      
+      # TP/SL check interval (defaults to TIMEFRAME)
+      - TPSL_TIMEFRAME=${TPSL_TIMEFRAME:-}
+      
+      # Position size in USDC
+      - TRADE_SIZE_USDC=${TRADE_SIZE_USDC:-50}
+      
+      # Leverage (informational, actual set in Drift UI)
+      - LEVERAGE=${LEVERAGE:-10}
+      
+      # ========================================
+      # Take Profit / Stop Loss
+      # ========================================
+      
+      # TP/SL as percentage of collateral
+      - TAKE_PROFIT_PERCENT=${TAKE_PROFIT_PERCENT:-50}
+      - STOP_LOSS_PERCENT=${STOP_LOSS_PERCENT:-25}
+      
+      # Trailing stop settings
+      - TRAILING_STOP_ACTIVATION=${TRAILING_STOP_ACTIVATION:-3}
+      - TRAILING_STOP_DISTANCE=${TRAILING_STOP_DISTANCE:-1}
+      
+      # ========================================
+      # Trade Filters
+      # ========================================
+      
+      # Big move filter (0 = disabled)
+      - MAX_RECENT_MOVE_PERCENT=${MAX_RECENT_MOVE_PERCENT:-0}
+      - MAX_RECENT_MOVE_LOOKBACK=${MAX_RECENT_MOVE_LOOKBACK:-3}
+      
+      # ========================================
+      # Strategy Configuration
+      # ========================================
+      
+      # Enabled strategies (comma-separated)
+      - ENABLED_STRATEGIES=${ENABLED_STRATEGIES:-sma}
+      
+      # SMA settings
+      - SMA_PERIOD=${SMA_PERIOD:-20}
+      
+      # Higher Time Frame filter
+      - HTF_ENABLED=${HTF_ENABLED:-false}
+      - HTF_TIMEFRAME=${HTF_TIMEFRAME:-60}
+      - HTF_SMA_PERIOD=${HTF_SMA_PERIOD:-20}
+      
+      # ========================================
+      # Performance Tuning
+      # ========================================
+      
+      # Drift SDK polling interval in ms
+      - POLLING_INTERVAL_MS=${POLLING_INTERVAL_MS:-5000}
+      
+      # Subscribe to all markets (more stable but more RPC requests)
+      - SUBSCRIBE_ALL_MARKETS=${SUBSCRIBE_ALL_MARKETS:-false}
+
+  # Optional: Web chart server
+  chart:
+    build: .
+    container_name: drift-chart
+    restart: unless-stopped
+    profiles:
+      - chart
+    ports:
+      - "${CHART_PORT:-3000}:3000"
+    volumes:
+      - drift-data:/app/data:ro
+    environment:
+      - RPC_URL=${RPC_URL:-https://api.devnet.solana.com}
+      - FULL_NODE_RPC_URL=${FULL_NODE_RPC_URL:-}
+      - NETWORK=${NETWORK:-devnet}
+      - SYMBOL=${SYMBOL:-BTC-PERP}
+    command: ["node", "dist/web/server.js"]
+
+volumes:
+  drift-data:
+    name: drift-bot-data
+

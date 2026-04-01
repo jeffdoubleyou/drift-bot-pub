@@ -1,0 +1,1 @@
+npm run optimize -- --strategy wavetrend-colorflip --days 60   --timeframe-range "5"   --sl-range "1:25:1"   --tp-range "10:50:5"   --htf-tf-range "480" --htf-period-range "30" --trail-activation-range "1:15:1" --trail-distance-range "0.5,1,1.5,2,3"  --htf-filter-on-close false --size 1000 --metric sharpeRatio --top 20 

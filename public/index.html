@@ -1,0 +1,1017 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Drift Bot Charts</title>
+  <script src="https://unpkg.com/lightweight-charts@4.1.0/dist/lightweight-charts.standalone.production.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-primary: #0a0a0f;
+      --bg-secondary: #12121a;
+      --bg-tertiary: #1a1a25;
+      --accent: #00d4aa;
+      --accent-dim: #00d4aa40;
+      --danger: #ff4757;
+      --danger-dim: #ff475740;
+      --text-primary: #e8e8ed;
+      --text-secondary: #8888a0;
+      --text-dim: #55556a;
+      --border: #2a2a3a;
+      --candle-up: #00d4aa;
+      --candle-down: #ff4757;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Space Grotesk', sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Animated gradient background */
+    body::before {
+      content: '';
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: 
+        radial-gradient(ellipse at 20% 20%, var(--accent-dim) 0%, transparent 50%),
+        radial-gradient(ellipse at 80% 80%, var(--danger-dim) 0%, transparent 50%);
+      opacity: 0.3;
+      pointer-events: none;
+      z-index: -1;
+    }
+
+    .container {
+      max-width: 1600px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 24px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 20px;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo-icon {
+      width: 40px;
+      height: 40px;
+      background: linear-gradient(135deg, var(--accent), #00a080);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+    }
+
+    .logo h1 {
+      font-size: 1.5rem;
+      font-weight: 600;
+      background: linear-gradient(135deg, var(--text-primary), var(--accent));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .controls {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+
+    select, button {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+      padding: 10px 16px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    select:hover, button:hover {
+      border-color: var(--accent);
+      background: var(--bg-secondary);
+    }
+
+    select:focus, button:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-dim);
+    }
+
+    button.active {
+      background: var(--accent);
+      color: var(--bg-primary);
+      border-color: var(--accent);
+    }
+
+    .timeframe-buttons {
+      display: flex;
+      gap: 4px;
+      background: var(--bg-tertiary);
+      padding: 4px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    .timeframe-buttons button {
+      padding: 8px 14px;
+      border: none;
+      background: transparent;
+      font-size: 0.8rem;
+    }
+
+    .timeframe-buttons button.active {
+      background: var(--accent);
+      border-radius: 6px;
+    }
+
+    .main-content {
+      display: grid;
+      grid-template-columns: 1fr 320px;
+      gap: 20px;
+    }
+
+    @media (max-width: 1200px) {
+      .main-content {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .chart-container {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      position: relative;
+    }
+
+    .chart-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .price-info {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+    }
+
+    .current-price {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 2rem;
+      font-weight: 600;
+    }
+
+    .price-change {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1rem;
+      padding: 4px 10px;
+      border-radius: 6px;
+    }
+
+    .price-change.positive {
+      color: var(--candle-up);
+      background: var(--accent-dim);
+    }
+
+    .price-change.negative {
+      color: var(--candle-down);
+      background: var(--danger-dim);
+    }
+
+    #chart {
+      width: 100%;
+      height: 500px;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .card {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+    }
+
+    .card h3 {
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+      margin-bottom: 16px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    .stat {
+      background: var(--bg-tertiary);
+      padding: 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    .stat-label {
+      font-size: 0.75rem;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 6px;
+    }
+
+    .stat-value {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.1rem;
+      font-weight: 500;
+    }
+
+    .stat-value.positive { color: var(--candle-up); }
+    .stat-value.negative { color: var(--candle-down); }
+
+    .trades-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 300px;
+      overflow-y: auto;
+    }
+
+    .trade-item {
+      background: var(--bg-tertiary);
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+    }
+
+    .trade-direction {
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-weight: 600;
+      font-size: 0.75rem;
+    }
+
+    .trade-direction.long {
+      background: var(--accent-dim);
+      color: var(--candle-up);
+    }
+
+    .trade-direction.short {
+      background: var(--danger-dim);
+      color: var(--candle-down);
+    }
+
+    .trade-pnl {
+      font-weight: 500;
+    }
+
+    .trade-pnl.positive { color: var(--candle-up); }
+    .trade-pnl.negative { color: var(--candle-down); }
+
+    .ohlc-tooltip {
+      position: absolute;
+      top: 70px;
+      left: 30px;
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 16px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      z-index: 100;
+      pointer-events: none;
+      display: none;
+    }
+
+    .ohlc-tooltip.visible {
+      display: block;
+    }
+
+    .ohlc-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 20px;
+      margin-bottom: 4px;
+    }
+
+    .ohlc-label {
+      color: var(--text-dim);
+    }
+
+    .loading {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 500px;
+      color: var(--text-secondary);
+    }
+
+    .loading::after {
+      content: '';
+      width: 24px;
+      height: 24px;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin-left: 12px;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* P&L Sub-Chart Styles */
+    .pnl-divider {
+      height: 1px;
+      background: var(--border);
+      margin: 16px 0 12px 0;
+    }
+
+    .pnl-sub-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .pnl-sub-title {
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .pnl-summary {
+      display: flex;
+      gap: 16px;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .pnl-stat {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pnl-stat-label {
+      font-size: 0.65rem;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .pnl-stat-value {
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+
+    .pnl-stat-value.positive { color: var(--candle-up); }
+    .pnl-stat-value.negative { color: var(--candle-down); }
+
+    #pnlChart {
+      width: 100%;
+      height: 150px;
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    .no-trades-message {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 150px;
+      color: var(--text-dim);
+      font-size: 0.85rem;
+    }
+
+    .no-trades-message::before {
+      content: '📊';
+      font-size: 2rem;
+      margin-bottom: 8px;
+      opacity: 0.5;
+    }
+
+    /* Custom scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: var(--bg-tertiary);
+      border-radius: 3px;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 3px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--text-dim);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="logo">
+        <div class="logo-icon">📈</div>
+        <h1>Drift Bot Charts</h1>
+      </div>
+      <div class="controls">
+        <select id="symbolSelect">
+          <option value="">Loading...</option>
+        </select>
+        <div class="timeframe-buttons">
+          <button data-tf="1" class="active">1m</button>
+          <button data-tf="5">5m</button>
+          <button data-tf="15">15m</button>
+          <button data-tf="60">1h</button>
+          <button data-tf="240">4h</button>
+        </div>
+        <button id="refreshBtn">⟳ Refresh</button>
+      </div>
+    </header>
+
+    <div class="main-content">
+      <div class="chart-container">
+        <div class="chart-header">
+          <div class="price-info">
+            <span class="current-price" id="currentPrice">--</span>
+            <span class="price-change" id="priceChange">--</span>
+          </div>
+        </div>
+        <div id="chart">
+          <div class="loading">Loading chart data</div>
+        </div>
+        <div class="ohlc-tooltip" id="ohlcTooltip">
+          <div class="ohlc-row"><span class="ohlc-label">O</span> <span id="ttOpen">--</span></div>
+          <div class="ohlc-row"><span class="ohlc-label">H</span> <span id="ttHigh">--</span></div>
+          <div class="ohlc-row"><span class="ohlc-label">L</span> <span id="ttLow">--</span></div>
+          <div class="ohlc-row"><span class="ohlc-label">C</span> <span id="ttClose">--</span></div>
+          <div class="ohlc-row"><span class="ohlc-label">Vol</span> <span id="ttVolume">--</span></div>
+        </div>
+
+        <!-- P&L Sub-Chart -->
+        <div class="pnl-divider"></div>
+        <div class="pnl-sub-header">
+          <span class="pnl-sub-title">📈 P&L</span>
+          <div class="pnl-summary">
+            <div class="pnl-stat">
+              <span class="pnl-stat-label">Total</span>
+              <span class="pnl-stat-value" id="pnlTotal">$0.00</span>
+            </div>
+            <div class="pnl-stat">
+              <span class="pnl-stat-label">Best</span>
+              <span class="pnl-stat-value positive" id="pnlBest">--</span>
+            </div>
+            <div class="pnl-stat">
+              <span class="pnl-stat-label">Worst</span>
+              <span class="pnl-stat-value negative" id="pnlWorst">--</span>
+            </div>
+            <div class="pnl-stat">
+              <span class="pnl-stat-label">Avg</span>
+              <span class="pnl-stat-value" id="pnlAvg">--</span>
+            </div>
+          </div>
+        </div>
+        <div id="pnlChart">
+          <div class="loading">Loading P&L data</div>
+        </div>
+      </div>
+
+      <div class="sidebar">
+        <div class="card">
+          <h3>Statistics</h3>
+          <div class="stats-grid">
+            <div class="stat">
+              <div class="stat-label">Total Candles</div>
+              <div class="stat-value" id="statCandles">--</div>
+            </div>
+            <div class="stat">
+              <div class="stat-label">Data Range</div>
+              <div class="stat-value" id="statRange">--</div>
+            </div>
+            <div class="stat">
+              <div class="stat-label">All Time High</div>
+              <div class="stat-value positive" id="statATH">--</div>
+            </div>
+            <div class="stat">
+              <div class="stat-label">All Time Low</div>
+              <div class="stat-value negative" id="statATL">--</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Trading Performance</h3>
+          <div class="stats-grid">
+            <div class="stat">
+              <div class="stat-label">Total Trades</div>
+              <div class="stat-value" id="statTrades">--</div>
+            </div>
+            <div class="stat">
+              <div class="stat-label">Win Rate</div>
+              <div class="stat-value" id="statWinRate">--</div>
+            </div>
+            <div class="stat">
+              <div class="stat-label">Total PnL</div>
+              <div class="stat-value" id="statPnL">--</div>
+            </div>
+            <div class="stat">
+              <div class="stat-label">Open Trades</div>
+              <div class="stat-value" id="statOpen">--</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Recent Trades</h3>
+          <div class="trades-list" id="tradesList">
+            <div class="loading">Loading trades</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    const API_BASE = '';
+    let chart = null;
+    let candleSeries = null;
+    let smaSeries = null;
+    let volumeSeries = null;
+    let currentSymbol = '';
+    let currentTimeframe = 1;
+    
+    // P&L chart variables
+    let pnlChart = null;
+    let pnlLineSeries = null;
+    let pnlBarSeries = null;
+
+    // Format price with appropriate decimals
+    function formatPrice(price) {
+      if (price >= 1000) return price.toFixed(2);
+      if (price >= 1) return price.toFixed(4);
+      return price.toFixed(6);
+    }
+
+    // Format large numbers
+    function formatNumber(num) {
+      if (num >= 1e9) return (num / 1e9).toFixed(2) + 'B';
+      if (num >= 1e6) return (num / 1e6).toFixed(2) + 'M';
+      if (num >= 1e3) return (num / 1e3).toFixed(2) + 'K';
+      return num.toFixed(2);
+    }
+
+    // Initialize chart
+    function initChart() {
+      const container = document.getElementById('chart');
+      container.innerHTML = '';
+      
+      chart = LightweightCharts.createChart(container, {
+        width: container.clientWidth,
+        height: 500,
+        layout: {
+          background: { type: 'solid', color: 'transparent' },
+          textColor: '#8888a0',
+          fontFamily: 'JetBrains Mono, monospace',
+        },
+        grid: {
+          vertLines: { color: '#1a1a25' },
+          horzLines: { color: '#1a1a25' },
+        },
+        crosshair: {
+          mode: LightweightCharts.CrosshairMode.Normal,
+          vertLine: {
+            color: '#00d4aa40',
+            labelBackgroundColor: '#00d4aa',
+          },
+          horzLine: {
+            color: '#00d4aa40',
+            labelBackgroundColor: '#00d4aa',
+          },
+        },
+        rightPriceScale: {
+          borderColor: '#2a2a3a',
+          scaleMargins: { top: 0.1, bottom: 0.2 },
+        },
+        timeScale: {
+          borderColor: '#2a2a3a',
+          timeVisible: true,
+          secondsVisible: false,
+        },
+      });
+
+      // Add candlestick series
+      candleSeries = chart.addCandlestickSeries({
+        upColor: '#00d4aa',
+        downColor: '#ff4757',
+        borderUpColor: '#00d4aa',
+        borderDownColor: '#ff4757',
+        wickUpColor: '#00d4aa',
+        wickDownColor: '#ff4757',
+      });
+
+      // Add SMA line
+      smaSeries = chart.addLineSeries({
+        color: '#ffa500',
+        lineWidth: 2,
+        priceLineVisible: false,
+        lastValueVisible: false,
+      });
+
+      // Add volume histogram
+      volumeSeries = chart.addHistogramSeries({
+        priceFormat: { type: 'volume' },
+        priceScaleId: '',
+        scaleMargins: { top: 0.85, bottom: 0 },
+      });
+
+      // Subscribe to crosshair move for OHLC tooltip
+      chart.subscribeCrosshairMove(param => {
+        const tooltip = document.getElementById('ohlcTooltip');
+        
+        if (!param.time || !param.seriesData.get(candleSeries)) {
+          tooltip.classList.remove('visible');
+          return;
+        }
+
+        const data = param.seriesData.get(candleSeries);
+        document.getElementById('ttOpen').textContent = '$' + formatPrice(data.open);
+        document.getElementById('ttHigh').textContent = '$' + formatPrice(data.high);
+        document.getElementById('ttLow').textContent = '$' + formatPrice(data.low);
+        document.getElementById('ttClose').textContent = '$' + formatPrice(data.close);
+        
+        const volData = param.seriesData.get(volumeSeries);
+        document.getElementById('ttVolume').textContent = volData ? formatNumber(volData.value) : '--';
+        
+        tooltip.classList.add('visible');
+      });
+
+      // Handle resize - update both charts
+      window.addEventListener('resize', () => {
+        chart.applyOptions({ width: container.clientWidth });
+        if (pnlChart) {
+          const pnlContainer = document.getElementById('pnlChart');
+          pnlChart.applyOptions({ width: pnlContainer.clientWidth });
+        }
+      });
+    }
+
+    // Initialize P&L chart
+    function initPnlChart() {
+      const container = document.getElementById('pnlChart');
+      container.innerHTML = '';
+      
+      pnlChart = LightweightCharts.createChart(container, {
+        width: container.clientWidth,
+        height: 150,
+        layout: {
+          background: { type: 'solid', color: 'transparent' },
+          textColor: '#8888a0',
+          fontFamily: 'JetBrains Mono, monospace',
+        },
+        grid: {
+          vertLines: { color: '#1a1a25' },
+          horzLines: { color: '#1a1a25' },
+        },
+        crosshair: {
+          mode: LightweightCharts.CrosshairMode.Normal,
+          vertLine: {
+            color: '#00d4aa40',
+            labelBackgroundColor: '#00d4aa',
+          },
+          horzLine: {
+            color: '#00d4aa40',
+            labelBackgroundColor: '#00d4aa',
+          },
+        },
+        rightPriceScale: {
+          borderColor: '#2a2a3a',
+          scaleMargins: { top: 0.1, bottom: 0.15 },
+        },
+        timeScale: {
+          borderColor: '#2a2a3a',
+          timeVisible: true,
+          secondsVisible: false,
+        },
+      });
+
+      // Add histogram for individual trade P&L
+      pnlBarSeries = pnlChart.addHistogramSeries({
+        priceFormat: { 
+          type: 'custom',
+          formatter: price => '$' + price.toFixed(2),
+        },
+        priceScaleId: 'trade-pnl',
+      });
+      
+      pnlChart.priceScale('trade-pnl').applyOptions({
+        scaleMargins: { top: 0.7, bottom: 0 },
+      });
+
+      // Add line for cumulative P&L
+      pnlLineSeries = pnlChart.addLineSeries({
+        color: '#00d4aa',
+        lineWidth: 2,
+        priceFormat: { 
+          type: 'custom',
+          formatter: price => '$' + price.toFixed(2),
+        },
+        lastValueVisible: true,
+        priceLineVisible: true,
+      });
+
+    }
+
+    // Load P&L history
+    async function loadPnlHistory() {
+      if (!currentSymbol) return;
+
+      try {
+        const res = await fetch(`${API_BASE}/api/pnl-history/${currentSymbol}`);
+        const pnlData = await res.json();
+        
+        const container = document.getElementById('pnlChart');
+
+        if (pnlData.length === 0) {
+          // No trades - show message
+          container.innerHTML = '<div class="no-trades-message">No closed trades yet</div>';
+          
+          // Reset stats
+          document.getElementById('pnlTotal').textContent = '$0.00';
+          document.getElementById('pnlTotal').className = 'pnl-stat-value';
+          document.getElementById('pnlBest').textContent = '--';
+          document.getElementById('pnlWorst').textContent = '--';
+          document.getElementById('pnlAvg').textContent = '--';
+          return;
+        }
+
+        // Reinitialize chart if needed
+        if (!pnlChart || container.querySelector('.no-trades-message')) {
+          initPnlChart();
+        }
+
+        // Prepare data for charts
+        const lineData = pnlData.map(d => ({
+          time: Math.floor(d.timestamp / 1000),
+          value: d.cumulativePnl,
+        }));
+
+        const barData = pnlData.map(d => ({
+          time: Math.floor(d.timestamp / 1000),
+          value: d.tradePnl,
+          color: d.tradePnl >= 0 ? '#00d4aa' : '#ff4757',
+        }));
+
+        // Update charts
+        pnlLineSeries.setData(lineData);
+        pnlBarSeries.setData(barData);
+
+        // Calculate and update stats
+        const totalPnl = pnlData.length > 0 ? pnlData[pnlData.length - 1].cumulativePnl : 0;
+        const tradePnls = pnlData.map(d => d.tradePnl);
+        const bestTrade = Math.max(...tradePnls);
+        const worstTrade = Math.min(...tradePnls);
+        const avgTrade = tradePnls.reduce((a, b) => a + b, 0) / tradePnls.length;
+
+        const pnlTotalEl = document.getElementById('pnlTotal');
+        pnlTotalEl.textContent = (totalPnl >= 0 ? '+' : '') + '$' + totalPnl.toFixed(2);
+        pnlTotalEl.className = 'pnl-stat-value ' + (totalPnl >= 0 ? 'positive' : 'negative');
+
+        document.getElementById('pnlBest').textContent = '+$' + bestTrade.toFixed(2);
+        document.getElementById('pnlWorst').textContent = '-$' + Math.abs(worstTrade).toFixed(2);
+        
+        const pnlAvgEl = document.getElementById('pnlAvg');
+        pnlAvgEl.textContent = (avgTrade >= 0 ? '+' : '') + '$' + avgTrade.toFixed(2);
+        pnlAvgEl.className = 'pnl-stat-value ' + (avgTrade >= 0 ? 'positive' : 'negative');
+
+      } catch (err) {
+        console.error('Failed to load P&L history:', err);
+      }
+    }
+
+    // Load symbols
+    async function loadSymbols() {
+      try {
+        const res = await fetch(`${API_BASE}/api/symbols`);
+        const symbols = await res.json();
+        
+        const select = document.getElementById('symbolSelect');
+        select.innerHTML = symbols.map(s => `<option value="${s}">${s}</option>`).join('');
+        
+        if (symbols.length > 0) {
+          currentSymbol = symbols[0];
+          loadChartData();
+        }
+      } catch (err) {
+        console.error('Failed to load symbols:', err);
+      }
+    }
+
+    // Load chart data
+    async function loadChartData() {
+      if (!currentSymbol) return;
+
+      try {
+        // Fetch candles
+        const candlesRes = await fetch(
+          `${API_BASE}/api/candles/${currentSymbol}?limit=500&timeframe=${currentTimeframe}`
+        );
+        const candles = await candlesRes.json();
+
+        // Fetch SMA
+        const smaRes = await fetch(
+          `${API_BASE}/api/indicators/sma/${currentSymbol}?period=20&limit=500`
+        );
+        const smaData = await smaRes.json();
+
+        // Convert timestamps to TradingView format (seconds)
+        const candleData = candles.map(c => ({
+          time: Math.floor(c.timestamp / 1000),
+          open: c.open,
+          high: c.high,
+          low: c.low,
+          close: c.close,
+        }));
+
+        const volumeData = candles.map(c => ({
+          time: Math.floor(c.timestamp / 1000),
+          value: c.volume,
+          color: c.close >= c.open ? '#00d4aa40' : '#ff475740',
+        }));
+
+        const smaLineData = smaData.map(s => ({
+          time: Math.floor(s.timestamp / 1000),
+          value: s.value,
+        }));
+
+        // Update chart
+        candleSeries.setData(candleData);
+        volumeSeries.setData(volumeData);
+        smaSeries.setData(smaLineData);
+
+        // Update price display
+        if (candles.length > 0) {
+          const latest = candles[candles.length - 1];
+          const first = candles[0];
+          const priceChange = ((latest.close - first.open) / first.open) * 100;
+
+          document.getElementById('currentPrice').textContent = '$' + formatPrice(latest.close);
+          
+          const changeEl = document.getElementById('priceChange');
+          changeEl.textContent = (priceChange >= 0 ? '+' : '') + priceChange.toFixed(2) + '%';
+          changeEl.className = 'price-change ' + (priceChange >= 0 ? 'positive' : 'negative');
+        }
+
+        // Load stats, trades, and P&L
+        loadStats();
+        loadTrades();
+        loadPnlHistory();
+
+      } catch (err) {
+        console.error('Failed to load chart data:', err);
+      }
+    }
+
+    // Load statistics
+    async function loadStats() {
+      try {
+        const res = await fetch(`${API_BASE}/api/stats/${currentSymbol}`);
+        const stats = await res.json();
+
+        document.getElementById('statCandles').textContent = formatNumber(stats.totalCandles);
+        
+        if (stats.firstCandle && stats.lastCandle) {
+          const days = Math.ceil((stats.lastCandle - stats.firstCandle) / (1000 * 60 * 60 * 24));
+          document.getElementById('statRange').textContent = days + 'd';
+        }
+
+        document.getElementById('statATH').textContent = '$' + formatPrice(stats.allTimeHigh);
+        document.getElementById('statATL').textContent = '$' + formatPrice(stats.allTimeLow);
+
+        document.getElementById('statTrades').textContent = stats.totalTrades || 0;
+        document.getElementById('statOpen').textContent = stats.openTrades || 0;
+
+        const winRate = stats.closedTrades > 0 
+          ? ((stats.winningTrades / stats.closedTrades) * 100).toFixed(1) + '%'
+          : '--';
+        document.getElementById('statWinRate').textContent = winRate;
+
+        const pnlEl = document.getElementById('statPnL');
+        const pnl = stats.totalPnl || 0;
+        pnlEl.textContent = (pnl >= 0 ? '+' : '') + '$' + pnl.toFixed(2);
+        pnlEl.className = 'stat-value ' + (pnl >= 0 ? 'positive' : 'negative');
+
+      } catch (err) {
+        console.error('Failed to load stats:', err);
+      }
+    }
+
+    // Load trades
+    async function loadTrades() {
+      try {
+        const res = await fetch(`${API_BASE}/api/trades/${currentSymbol}?limit=20`);
+        const trades = await res.json();
+
+        const container = document.getElementById('tradesList');
+        
+        if (trades.length === 0) {
+          container.innerHTML = '<div style="color: var(--text-dim); text-align: center; padding: 20px;">No trades yet</div>';
+          return;
+        }
+
+        container.innerHTML = trades.reverse().map(t => {
+          const pnlClass = t.pnl != null ? (t.pnl >= 0 ? 'positive' : 'negative') : '';
+          const pnlText = t.pnl != null ? (t.pnl >= 0 ? '+' : '') + '$' + t.pnl.toFixed(2) : 'Open';
+          
+          return `
+            <div class="trade-item">
+              <span class="trade-direction ${t.direction}">${t.direction.toUpperCase()}</span>
+              <span>$${formatPrice(t.entry_price)}</span>
+              <span class="trade-pnl ${pnlClass}">${pnlText}</span>
+            </div>
+          `;
+        }).join('');
+
+      } catch (err) {
+        console.error('Failed to load trades:', err);
+      }
+    }
+
+    // Event listeners
+    document.getElementById('symbolSelect').addEventListener('change', (e) => {
+      currentSymbol = e.target.value;
+      loadChartData();
+    });
+
+    document.querySelectorAll('.timeframe-buttons button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.timeframe-buttons button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentTimeframe = parseInt(btn.dataset.tf);
+        loadChartData();
+      });
+    });
+
+    document.getElementById('refreshBtn').addEventListener('click', loadChartData);
+
+    // Auto-refresh every 30 seconds
+    setInterval(loadChartData, 30000);
+
+    // Initialize
+    initChart();
+    initPnlChart();
+    loadSymbols();
+  </script>
+</body>
+</html>
+
